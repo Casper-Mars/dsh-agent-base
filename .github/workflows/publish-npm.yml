@@ -1,0 +1,73 @@
+name: publish npm (GitHub Packages)
+
+# 合并到 main 时构建并发布到 GitHub Packages；版本号已存在则跳过，不重复发布。
+# GitHub Packages 只接受 scoped 包：本包发布名是 @casper-mars/<包名>。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@casper-mars'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - id: ver
+        name: 读取包名与版本
+        run: |
+          echo "name=$(node -p 'require("./package.json").name')" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - id: exists
+        name: 检查该版本是否已发布
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if npm view "${{ steps.ver.outputs.name }}@${{ steps.ver.outputs.version }}" version --registry https://npm.pkg.github.com >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.exists.outputs.exists == 'false'
+        name: 发布到 GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm publish --no-git-checks --access public --registry https://npm.pkg.github.com
+      # Release 用 tag 是否存在判重：版本已发布但缺 release 时也能补建
+      - name: 打包并挂到 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          tag="v${version}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice title=Release 已存在::${tag}，不重复创建"
+            exit 0
+          fi
+          tgz=$(npm pack --silent | tail -n 1)
+          gh release create "$tag" "$tgz" \
+            --title "${name} v${version}" \
+            --generate-notes
+          echo "::notice title=Release 已创建::${tag} / ${tgz}"
+      - if: steps.exists.outputs.exists == 'true'
+        name: 版本已存在，跳过
+        run: echo "::notice title=跳过发布::已有该版本，未重复发布。发新版请先改 package.json 的 version。"

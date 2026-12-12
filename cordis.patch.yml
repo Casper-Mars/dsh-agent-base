@@ -1,4 +1,4 @@
-# dsh-agent-base bundle patch —— 固定工作区 + main session id + console 日志
+# @casper-mars/dsh-agent-base bundle patch —— 固定工作区 + main session id + console 日志
 #
 # 仅用于 web profile：
 #   - 禁用 directory-picker（@deepseek-ai/dsh-host-directory-picker-auto），
@@ -30,7 +30,7 @@
           default: 3
         showTime: 'yyyy-MM-dd hh:mm:ss '
     - id: agent-base
-      name: dsh-agent-base
+      name: '@casper-mars/dsh-agent-base'
       inject: ['workspaceRegistry', 'sessionPersistence', 'agents', 'agentPresets', 'agentDefaultModel']
       config:
         workspace: /workspace

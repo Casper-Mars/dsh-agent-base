@@ -102,7 +102,7 @@ PATCH
     fi
 
     local missing=0
-    for needle in "id: agent-base" "name: dsh-agent-base" "workspace: $work/workspace"; do
+    for needle in "id: agent-base" "name: '@casper-mars/dsh-agent-base'" "workspace: $work/workspace"; do
       if ! grep -qF "$needle" "$work/dump.yml"; then
         err "组合结果缺少「$needle」"
         missing=1
