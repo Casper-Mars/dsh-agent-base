@@ -149,6 +149,7 @@ jobs:
 
           label="dsh-compat"
           gh label create "$label" --color FBCA04 --description "dsh 版本兼容性巡检" 2>/dev/null || true
+          gh label create bug --color D73A4A --description "Something isn't working" 2>/dev/null || true
           open_issue="$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')"
 
           if [ "${#failures[@]}" -gt 0 ]; then
@@ -168,11 +169,13 @@ jobs:
               "   **不要直接改范围蒙过去**；" \
               "4. 修好后下一次巡检通过时，本 issue 会自动关闭。")"
             if [ -n "$open_issue" ]; then
+              gh issue edit "$open_issue" --add-label bug
               gh issue comment "$open_issue" --body "$body"
             else
               gh issue create \
                 --title "兼容性：dsh ${failures[0]} 校验未通过" \
                 --label "$label" \
+                --label bug \
                 --body "$body"
             fi
           else
