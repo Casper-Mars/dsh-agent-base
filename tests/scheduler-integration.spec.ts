@@ -34,19 +34,42 @@ import { CountingTimer, FakeClock, FakeTimer } from './helpers/fakes.js'
 const tempDirs: string[] = []
 const contexts: Context[] = []
 
+// vitest 默认 testTimeout 是 5s，与 waitUntil 的 5s 墙钟预算撞车：真实超时会被
+// vitest 抢先截断，看不到 waitUntil 的报错文案。把本文件的用例超时抬到 20s，
+// 保证 waitUntil 的 5s 超时先触发，并把等待时长与被等待条件打印出来。
+vi.setConfig({ testTimeout: 20_000 })
+
+/** waitUntil 默认等待预算（毫秒）：按真实墙钟计，不再按轮次计。 */
+const WAIT_UNTIL_TIMEOUT_MS = 5_000
+
+/**
+ * 真实时钟快照：mount 层用 vitest fake timers 时 `performance.now` 也会被替换成
+ * 冻结时钟，直接在 waitUntil 里调用会让墙钟预算永远不前进。
+ */
+const realNow = performance.now.bind(performance)
+
 /**
  * 真实 `setImmediate` 快照：mount 层用 vitest fake timers 时 `setImmediate` 也会
  * 被替换，而 `fs/promises` 的 I/O 完成需要真实事件循环轮转。用它轮询等待异步
  * 落盘 / 校验结算，避免用 sleep 或依赖 fake timer 的刷新次数。
+ *
+ * 等待上限是 `timeoutMs` 毫秒的**真实墙钟**（默认 5s），不是轮询轮次：CPU 打满
+ * 的 runner 上单轮 I/O 可能很慢，轮次预算会在条件本可满足之前就耗尽。
  */
 const realSetImmediate = setImmediate
 
-async function waitUntil(check: () => boolean, attempts = 500): Promise<void> {
-  for (let index = 0; index < attempts; index += 1) {
+async function waitUntil(check: () => boolean, timeoutMs = WAIT_UNTIL_TIMEOUT_MS): Promise<void> {
+  const startedAt = realNow()
+  for (;;) {
     if (check()) return
+    const waitedMs = realNow() - startedAt
+    if (waitedMs >= timeoutMs) {
+      throw new Error(
+        `waitUntil: 已等待 ${Math.round(waitedMs)}ms（上限 ${timeoutMs}ms）仍未满足条件；等待中的条件：${check.toString()}`,
+      )
+    }
     await new Promise<void>((resolve) => realSetImmediate(resolve))
   }
-  throw new Error('waitUntil: 条件在限定轮次内未满足')
 }
 
 afterEach(async () => {
