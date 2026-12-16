@@ -1,6 +1,6 @@
 {
   "name": "@casper-mars/dsh-agent-base",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "固定 Workspace 与 main session id 的基础插件（dsh）：提供身份与路径，并内置文件驱动的定时任务调度（text / script）",
   "keywords": [

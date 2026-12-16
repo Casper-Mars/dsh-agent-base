@@ -3,6 +3,15 @@
 本文件格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.1] - 2026-12-16
+
+### Fixed
+
+- 修复 scheduler-integration 测试在 CPU 繁忙 runner 上的偶发失败：等待原语 `waitUntil` 从
+  「轮次预算」（500 轮 `setImmediate`）改为 5s 真实墙钟预算，超时报错打印实际等待时长与被等待条件；
+  该文件 `testTimeout` 抬到 20s，避免 vitest 默认 5s 超时抢先截断报错。
+  仅涉测试等待逻辑，不改运行时行为，对外契约与依赖均无变化。
+
 ## [0.4.0] - 2026-11-24
 
 ### Changed
